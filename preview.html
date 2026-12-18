@@ -1051,6 +1051,7 @@ function renderTabel() {
 
   document.querySelectorAll("#detailTable th").forEach(function(th) {
     var arrowEl = th.querySelector(".arrow");
+    if (!arrowEl) return; // non-sortable columns added by V153 do not have arrows
     if (th.getAttribute("data-key") === key) {
       arrowEl.innerText = arah === 1 ? "▲" : "▼";
     } else {
