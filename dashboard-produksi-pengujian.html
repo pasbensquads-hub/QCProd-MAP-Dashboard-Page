@@ -802,6 +802,7 @@ window.updateSnapshotLabel = function() {
   if (label && value) label.textContent='Snapshot: '+new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'})+' WIB';
 };
 
+let dashboardHandlersBound = false;
 function initDashboard(payload) {
   data = payload.data;
   if (payload.config?.nama_aplikasi) {
@@ -820,6 +821,8 @@ function initDashboard(payload) {
   state.millStart = monthStart(selectedMillReport());
   state.millDate = selectedMillReport().asOf;
   options($("month-filter"), data.estate.map(item => [item.month, `${months[item.month]} 2026`]), state.estateMonth);
+  if (!dashboardHandlersBound) {
+  dashboardHandlersBound = true;
   document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => {state.tab = button.dataset.tab; if (['rain','ranking','summary'].includes(state.tab) && !selectedEstateReport()) state.estateMonth=data.estate[data.estate.length-1].month; $("menu-toggle").setAttribute("aria-expanded", "false"); document.querySelector(".sidebar").classList.remove("open"); render();}));
   $("month-filter").addEventListener("change", event => {
     state[state.tab === "mill" ? "millMonth" : "estateMonth"] = Number(event.target.value);
@@ -851,6 +854,7 @@ function initDashboard(payload) {
   $("mill-table").addEventListener("click", event => {const button = event.target.closest("[data-mill]"); if (button) {state.mill = button.dataset.mill === state.mill ? "all" : button.dataset.mill; render();}});
   $("fullscreen").addEventListener("click", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
   $("menu-toggle").addEventListener("click", () => {const open = document.querySelector(".sidebar").classList.toggle("open"); $("menu-toggle").setAttribute("aria-expanded", String(open));});
+  }
   render();
 }
 
