@@ -47,10 +47,18 @@ body{background:var(--bg)}
 .hero-card,.metric-card,.panel{background:#0d1d31;box-shadow:none;border-radius:9px}.hero-card,.mill-hero{background:#10283a;min-height:210px;border-color:var(--line)}.hero-orbit{display:none}.filter-panel{box-shadow:none;border-radius:9px}.filter-summary{width:100%;font-size:12px;color:var(--muted)}.filter-panel.estate-filters:not(.expanded) .extra-filter{display:none}.mobile-filter-toggle{display:none}.progress-track i,.mini-track i{background:#5bb9bd}.hero-number strong{font-size:48px;letter-spacing:-.03em}.metric-card span{letter-spacing:.04em}.table-wrap{max-height:520px;overflow:auto}thead th{position:sticky;top:0;z-index:1;background:#10243a}td,th{border-color:#24394a}.panel-count{border-radius:5px}.region-row{border-radius:6px}
 @media(max-width:760px){.sidebar{overflow-y:auto}.side-foot{margin-top:16px}.topbar{gap:8px}.top-actions{gap:8px}.crumb{display:none}.offline-pill{display:none}.sign-out,.menu-button,.reset-button,.mobile-filter-toggle{min-height:44px}.filter-panel .mobile-filter-toggle{display:block;width:100%;border:1px solid #39586d;border-radius:7px;background:#10283e;color:var(--text);text-align:left;padding:10px 12px}.filter-panel.mobile-collapsed > label,.filter-panel.mobile-collapsed > button:not(.mobile-filter-toggle){display:none!important}.filter-panel.mobile-collapsed .filter-summary{display:block}.filter-panel label{min-width:100%}.table-wrap:before{content:'Geser ke samping untuk melihat semua kolom';display:block;position:sticky;left:0;color:var(--muted);font-size:11px;margin-bottom:6px}.metric-card strong{white-space:normal}.report-date strong{white-space:normal}}
 
+
+.auth-loading{position:fixed;inset:0;z-index:1000;background:rgba(6,20,33,.93);display:grid;place-items:center}
+.auth-loading.hidden{display:none}.auth-loading-inner{text-align:center;color:#eaf8fa}.auth-logo-draw{width:min(240px,60vw);height:120px;display:grid;place-items:center;margin:auto}
+.auth-logo-draw img{max-width:100%;max-height:100%;object-fit:contain;animation:logo-reveal 2s ease-in-out infinite alternate}
+@keyframes logo-reveal{0%{clip-path:inset(0 100% 0 0);opacity:.45}70%,100%{clip-path:inset(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.auth-logo-draw img{animation:none;clip-path:none}}
+
 </style>
 </head>
 <body>
 
+  <div id="auth-loading" class="auth-loading hidden" role="status" aria-live="polite"><div class="auth-loading-inner"><div class="auth-logo-draw"><img id="auth-loading-logo" alt="Logo AEP"></div><p>Menyiapkan dashboard…</p></div></div>
   <div id="auth-view" class="auth-view"><div class="auth-card">
 
     <div class="brand"><span class="brand-mark"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20128%20128%22%20role%3D%22img%22%20aria-label%3D%22Logo%20AEP%22%3E%0A%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2355d7de%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23b8e46b%22/%3E%3C/linearGradient%3E%3C/defs%3E%0A%20%20%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2230%22%20fill%3D%22%230d2c3c%22/%3E%0A%20%20%3Cpath%20d%3D%22M28%2091%2059%2031h12l29%2060H84l-8-17H50l-8%2017H28Zm28-29h15L64%2046Z%22%20fill%3D%22url%28%23g%29%22/%3E%0A%20%20%3Cpath%20d%3D%22M87%2031c-8%201-14%208-15%2017%209-1%2015-7%2015-17Z%22%20fill%3D%22%23b8e46b%22/%3E%0A%3C/svg%3E%0A" alt="Logo AEP"></span><span><strong>AEP</strong><small>PRODUCTION CENTER</small></span></div>
@@ -987,6 +995,22 @@ function callServer(name, args, success, failure) {
 
 
 
+
+function setLoginLoading(visible) {
+  const overlay=webEl('auth-loading'), logo=webEl('auth-loading-logo');
+  const brand=document.querySelector('#auth-view .brand-mark img');
+  if (brand && brand.src) logo.src=brand.src;
+  overlay.classList.toggle('hidden', !visible);
+}
+function applyPublicBrand(brand) {
+  if (!brand) return;
+  if (brand.name) document.querySelectorAll('#auth-view .brand strong').forEach(el=>el.textContent=brand.name);
+  if (brand.logo && /^(https:\/\/|data:image\/(png|jpeg|gif|webp|svg\+xml);base64,)/i.test(brand.logo)) {
+    document.querySelectorAll('#auth-view .brand-mark img').forEach(img=>img.src=brand.logo);
+  }
+}
+callServer('getPublicBrand', [], applyPublicBrand, () => {});
+
 window.addEventListener("error", event => {
 
   if (activeSession) callServer("logClientError", [activeSession, "browser", String(event.message || "Kesalahan browser").slice(0, 500)], () => {}, () => {});
@@ -996,6 +1020,7 @@ window.addEventListener("error", event => {
 
 
 function showAuth(message = "") {
+  setLoginLoading(false);
 
   webEl("auth-view").classList.remove("hidden");
 
@@ -1008,9 +1033,11 @@ function showAuth(message = "") {
 
 
 function loadDashboard() {
+  setLoginLoading(true);
 
   callServer("getDashboardData", [activeSession], payload => {
 
+    setLoginLoading(false);
     currentUser = payload.user;
 
     webEl("auth-view").classList.add("hidden");
@@ -1074,6 +1101,7 @@ webEl("auth-verify").addEventListener("submit", event => {
 
   event.preventDefault();
 
+  setLoginLoading(true);
   webEl("auth-status").textContent = "Memeriksa kode…";
 
   callServer("verifyCode", [webEl("auth-email").value.trim(), webEl("auth-code").value.trim(),webEl("remember-me").checked], result => {
@@ -1084,7 +1112,7 @@ webEl("auth-verify").addEventListener("submit", event => {
 
     loadDashboard();
 
-  }, error => webEl("auth-status").textContent = webError(error));
+  }, error => { setLoginLoading(false); webEl("auth-status").textContent = webError(error); });
 
 });
 
@@ -1314,13 +1342,13 @@ if (activeSession) loadDashboard(); else showAuth();
 
 webEl('password-login').addEventListener('submit', event => {
 
-  event.preventDefault(); webEl('auth-status').textContent='Memeriksa akun…';
+  event.preventDefault(); setLoginLoading(true); webEl('auth-status').textContent='Memeriksa akun…';
 
   callServer('loginPassword',[webEl('login-id').value,webEl('login-password').value,webEl('remember-me').checked], result => {
 
     webEl('login-password').value=''; activeSession=result.token; rememberSession(); loadDashboard();
 
-  }, error => webEl('auth-status').textContent=webError(error));
+  }, error => { setLoginLoading(false); webEl('auth-status').textContent=webError(error); });
 
 });
 
@@ -1556,7 +1584,7 @@ for(const id of ['mpr-start','mpr-month','mpr-region','mpr-site']) webEl(id).add
                                                                                                                                                                                                                                                                                               new MutationObserver(addExportButtons).observe(document.body, { childList: true, subtree: true });
                                                                                                                                                                                                                                                                                               })();
                                                                                                                                                                                                                                                                                               </script>
-                                                                                                                                                                                                                                                                                              </body>>
+                                                                                                                                                                                                                                                                                              </body>
 </html>
 
 
