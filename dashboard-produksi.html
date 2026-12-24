@@ -100,7 +100,7 @@ body{background:var(--bg)}
     <main class="main">
       <header class="topbar">
         <div class="top-left"><button class="menu-button" id="menu-toggle" aria-label="Buka menu" aria-expanded="false" aria-controls="side-nav">☰</button><span class="crumb">AEP <span>/</span> <b id="crumb-current">DPR Estate</b></span></div>
-        <div class="top-actions"><span class="offline-pill"><span class="live-dot"></span> AKSES TERDAFTAR</span><span id="signed-in-user" class="user-chip"></span><button id="refresh-data" class="sign-out" type="button">↻ Refresh data</button><span id="refresh-status" role="status" class="user-chip"></span><progress id="refresh-progress" max="100" value="0" aria-label="Tahapan pemuatan snapshot" hidden></progress><button id="sign-out" class="sign-out" type="button">Keluar</button><button class="outline-button" id="fullscreen" type="button">⤢ <span>Mode TV</span></button></div>
+        <div class="top-actions"><span class="offline-pill"><span class="live-dot"></span> AKSES TERDAFTAR</span><span id="signed-in-user" class="user-chip"></span><button id="start-update-main" class="sign-out" type="button">Perbarui data Drive</button><span id="update-main-status" role="status" class="user-chip"></span><button id="refresh-data" class="sign-out" type="button">↻ Refresh data</button><span id="refresh-status" role="status" class="user-chip"></span><progress id="refresh-progress" max="100" value="0" aria-label="Tahapan pemuatan snapshot" hidden></progress><button id="sign-out" class="sign-out" type="button">Keluar</button><button class="outline-button" id="fullscreen" type="button">⤢ <span>Mode TV</span></button></div>
       </header>
 
       <div class="page-content">
@@ -209,7 +209,7 @@ body{background:var(--bg)}
 
         </section>
 
-        <section id="account-admin" class="panel hidden"><h2>Pembaruan data — Super Admin</h2><p>Waktu berikut adalah perubahan terakhir file snapshot yang digunakan dashboard.</p><p id="snapshot-status" role="status">Memeriksa waktu snapshot…</p><button type="button" disabled>Update data dari Drive</button><p>Pemroses Excel otomatis belum tersedia. Tombol Refresh memuat snapshot yang sudah ada.</p><h2>Kelola akun — Super Admin</h2><label>Pilih akun untuk diperbarui<select id="account-select"><option value="">Akun baru</option></select></label><p>ID tanpa email atau email yang sama memperbarui akun. Kosongkan password untuk mempertahankan password lama. Status aktif dan peran dikelola pada Sheet Akun.</p><form id="account-form" class="web-form"><label>Email (opsional)<input name="email" type="email"></label><label>ID Login<input name="id" pattern="[a-zA-Z0-9._-]{3,40}" required></label><label>Nama<input name="name" required></label><label>Password baru (minimal 12 karakter)<input name="password" type="password" minlength="12" autocomplete="new-password"></label><label>Jabatan<input name="job"></label><label>Estate / lokasi kerja<input name="location"></label><label>URL foto / GIF (HTTPS)<input name="photo" type="url"></label><label>Akses Estate (kode dipisahkan koma)<input name="estateAccess" value="*" required list="estate-codes"></label><label>Akses Mill (kode dipisahkan koma)<input name="millAccess" value="*" required list="mill-codes"></label><p>* = semua unit; - = tanpa akses. Contoh Estate: TRE, THP. Akses super admin selalu seluruh unit.</p><p id="available-units"></p><datalist id="estate-codes"></datalist><datalist id="mill-codes"></datalist><button>Simpan akun</button><p id="account-status" role="status"></p></form></section><footer class="footer"><span id="source-text"></span><span>Sumber Estate dan Mill dipisahkan</span></footer>
+        <section id="account-admin" class="panel hidden"><h2>Pembaruan data — Super Admin</h2><p>Waktu berikut adalah perubahan terakhir file snapshot yang digunakan dashboard.</p><p id="snapshot-status" role="status">Memeriksa waktu snapshot…</p><button type="button" id="start-update">Update data dari Drive</button><progress id="update-progress" max="100" value="0" aria-label="Progres update data"></progress><p id="update-status" role="status">Pembaruan membaca file Drive; Refresh memuat snapshot terakhir.</p><h2>Kelola akun — Super Admin</h2><label>Pilih akun untuk diperbarui<select id="account-select"><option value="">Akun baru</option></select></label><p>ID tanpa email atau email yang sama memperbarui akun. Kosongkan password untuk mempertahankan password lama. Status aktif dan peran dikelola pada Sheet Akun.</p><form id="account-form" class="web-form"><label>Email (opsional)<input name="email" type="email"></label><label>ID Login<input name="id" pattern="[a-zA-Z0-9._-]{3,40}" required></label><label>Nama<input name="name" required></label><label>Password baru (minimal 12 karakter)<input name="password" type="password" minlength="12" autocomplete="new-password"></label><label>Jabatan<input name="job"></label><label>Estate / lokasi kerja<input name="location"></label><label>URL foto / GIF (HTTPS)<input name="photo" type="url"></label><label>Akses Estate (kode dipisahkan koma)<input name="estateAccess" value="*" required list="estate-codes"></label><label>Akses Mill (kode dipisahkan koma)<input name="millAccess" value="*" required list="mill-codes"></label><p>* = semua unit; - = tanpa akses. Contoh Estate: TRE, THP. Akses super admin selalu seluruh unit.</p><p id="available-units"></p><datalist id="estate-codes"></datalist><datalist id="mill-codes"></datalist><button>Simpan akun</button><p id="account-status" role="status"></p></form></section><footer class="footer"><span id="source-text"></span><span>Sumber Estate dan Mill dipisahkan</span></footer>
       </div>
     </main>
   </div>
@@ -1047,6 +1047,7 @@ function loadDashboard() {
     webEl("signed-in-user").textContent = payload.user.name + " · " + payload.user.role;
 
     initDashboard(payload);
+    pollUpdateStatus();
     callServer("getDataUpdatedAt", [activeSession], result => { window.dashboardUpdatedAt=result; updateSnapshotLabel(); }, () => { webEl("snapshot-updated").textContent="Waktu snapshot tidak tersedia"; });
 
     webEl('nav-settings').classList.toggle('hidden', payload.user.role !== 'super_admin');
@@ -1403,6 +1404,46 @@ webEl('refresh-data').addEventListener('click', event => {
     }));
   }, error => { button.disabled = false; webEl('refresh-status').textContent = 'Gagal memuat snapshot: ' + webError(error); });
 });
+
+let updatePollTimer = null;
+let updateStartError = '';
+function updateStatusUnavailable(kind,error) {
+  const message='Status '+kind+' tidak tersedia: '+webError(error)+'. Proses di Google mungkin masih berjalan.';
+  webEl('update-status').textContent=message;
+  if(webEl('update-main-status'))webEl('update-main-status').textContent=message;
+  webEl('start-update').disabled=false;
+  if(webEl('start-update-main'))webEl('start-update-main').disabled=false;
+  updatePollTimer=setTimeout(pollUpdateStatus,30000);
+}
+function pollUpdateStatus() {
+  clearTimeout(updatePollTimer);
+  callServer('productionUpdateStatus',[activeSession],production=>{
+    callServer('costUpdateStatus',[activeSession],cost=>{
+      const p=production.status==='done'?1:production.total?production.completed/production.total:0;
+      const c=cost.status==='done'?1:(cost.stage==='read'&&cost.total ? .8*cost.processed/cost.total : cost.stage==='merge' ? .8+.19*(cost.periodsDone/(cost.periodsTotal||1)) : cost.stage==='commit' ? .99 : 0);
+      const failed=!!updateStartError||['partial','failed'].includes(production.status)||cost.status==='failed';
+      const active=production.status==='running'||cost.status==='running';
+      const finished=production.status==='done'&&cost.status==='done';
+      webEl('update-progress').value=Math.min(failed?99:100,Math.floor((p+c)*50));
+      webEl('update-status').textContent=failed?(updateStartError||'Sebagian update gagal. Periksa Sheet Error; snapshot terakhir yang valid tetap tersedia.'):finished?'100% · Update produksi dan biaya selesai. Tekan Refresh untuk memuat hasil.':active?`${Math.floor((p+c)*50)}% · Produksi ${production.completed||0}/${production.total||0} file · Biaya ${cost.processed||0}/${cost.total||0} baris. Proses berlanjut di Google.`:'Update memproses file Drive; Refresh memuat snapshot terakhir.';
+      webEl('start-update').disabled=active;
+      if(webEl('start-update-main')) webEl('start-update-main').disabled=active;
+      if(webEl('update-main-status')) webEl('update-main-status').textContent=webEl('update-status').textContent;
+      if(active)updatePollTimer=setTimeout(pollUpdateStatus,15000);
+    },error=>updateStatusUnavailable('biaya',error));
+  },error=>updateStatusUnavailable('produksi',error));
+}
+function startDashboardUpdate(event){
+  updateStartError='';
+  const button=event.currentTarget;button.disabled=true;
+  webEl('update-progress').value=0;webEl('update-status').textContent='Memulai update di Google…';
+  if(webEl('update-main-status'))webEl('update-main-status').textContent='Memulai update di Google…';
+  callServer('startProductionUpdate',[activeSession],()=>{
+    callServer('startCostUpdate',[activeSession],()=>pollUpdateStatus(),error=>{updateStartError='Produksi mungkin masih berjalan; biaya gagal dimulai: '+webError(error);pollUpdateStatus();});
+  },error=>{button.disabled=false;webEl('update-status').textContent='Update gagal dimulai: '+webError(error);if(webEl('update-main-status'))webEl('update-main-status').textContent=webEl('update-status').textContent;});
+}
+webEl('start-update').addEventListener('click',startDashboardUpdate);
+webEl('start-update-main')?.addEventListener?.('click',startDashboardUpdate);
 
 let costData = null;
 let costRequest = 0;
